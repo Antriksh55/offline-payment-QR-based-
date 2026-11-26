@@ -223,3 +223,41 @@ export async function hasPin() {
     req.onerror = () => reject(req.error);
   });
 }
+
+/**
+ * Clear ALL local data for the current browser session.
+ * Called before a new user registers on a device that already had an account.
+ * Wipes: keypair, PIN, all transactions, nonces, walletMeta, auth tokens.
+ *
+ * This ensures user 2 never sees user 1's balance, transactions, or keys.
+ */
+export async function clearLocalData() {
+  // 1. Clear all IndexedDB stores
+  try {
+    const db = await openDB();
+    await new Promise((resolve, reject) => {
+      const storesToClear = ['keystore', 'localTransactions', 'usedNonces', 'walletMeta', PIN_STORE];
+      const tx = db.transaction(storesToClear, 'readwrite');
+      let cleared = 0;
+      for (const storeName of storesToClear) {
+        const req = tx.objectStore(storeName).clear();
+        req.onsuccess = () => {
+          cleared++;
+          if (cleared === storesToClear.length) resolve();
+        };
+      }
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch (err) {
+    console.warn('[clearLocalData] IDB clear error:', err.message);
+  }
+
+  // 2. Clear localStorage auth keys
+  localStorage.removeItem('authToken');
+  localStorage.removeItem('userVpa');
+  localStorage.removeItem('userDisplayName');
+  localStorage.removeItem('deviceId'); // new device = new ID
+
+  // 3. Reset the cached DB promise so next openDB() gets a fresh connection
+  dbPromise = null;
+}

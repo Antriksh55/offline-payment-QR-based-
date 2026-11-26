@@ -5,7 +5,7 @@
  */
 
 import { useState, useEffect, useCallback } from 'react';
-import { getKeypair, getOrCreateKeypair } from '../identity/keyStore';
+import { getKeypair, getOrCreateKeypair, clearLocalData } from '../identity/keyStore';
 import { api } from '../api/client';
 import { encodeBase64, decodeBase64 } from 'tweetnacl-util';
 import nacl from 'tweetnacl';
@@ -71,14 +71,13 @@ export function useAuth() {
     setIsAuthenticated(true);
   }, []);
 
-  const logout = useCallback(() => {
-    localStorage.removeItem('authToken');
-    localStorage.removeItem('userVpa');
-    localStorage.removeItem('userDisplayName');
+  const logout = useCallback(async () => {
+    // Clear ALL local data on logout — transactions, balance, keypair, PIN, walletMeta.
+    // This ensures that if a different user logs in on the same device/browser,
+    // they never see the previous user's data.
+    await clearLocalData();
     setUser(null);
     setIsAuthenticated(false);
-    // Note: we intentionally do NOT delete IndexedDB keys on logout.
-    // The keypair persists for silent re-login on the same device.
   }, []);
 
   return { isAuthenticated, user, loading, login, logout, trySilentLogin };

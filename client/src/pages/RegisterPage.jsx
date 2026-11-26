@@ -16,6 +16,7 @@
 import { useState, useEffect } from 'react';
 import { getOrCreateKeypair } from '../identity/keyStore';
 import { savePin } from '../identity/keyStore';
+import { clearLocalData } from '../identity/keyStore';
 import { api } from '../api/client';
 import '../styles/register.css';
 
@@ -125,7 +126,11 @@ export default function RegisterPage({ onLogin }) {
       await savePin(pin);
 
       if (isNewUser && pendingProfile) {
-        // New user: bind key to server
+        // NEW USER — clear ALL old local data first so previous account's
+        // transactions, balance, keypair, and walletMeta don't bleed through.
+        await clearLocalData();
+
+        // Generate a fresh keypair for this new account
         const keypair = await getOrCreateKeypair();
         const result = await api.bindKey(
           mobileNumber,
@@ -133,6 +138,8 @@ export default function RegisterPage({ onLogin }) {
           pendingProfile.displayName,
           pendingProfile.bankId
         );
+        // Save PIN again after clearLocalData() wiped the pinstore
+        await savePin(pin);
         onLogin(result.token, result.vpa, result.displayName);
       } else {
         // Returning user new device: bind new key
